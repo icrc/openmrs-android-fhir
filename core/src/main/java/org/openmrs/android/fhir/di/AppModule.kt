@@ -29,7 +29,6 @@
 package org.openmrs.android.fhir.di
 
 import android.content.Context
-import androidx.room.Room
 import com.google.android.fhir.FhirEngine
 import com.google.android.fhir.FhirEngineProvider
 import dagger.Module
@@ -38,6 +37,7 @@ import javax.inject.Singleton
 import org.openmrs.android.fhir.data.IdentifierTypeManager
 import org.openmrs.android.fhir.data.OpenMRSHelper
 import org.openmrs.android.fhir.data.database.AppDatabase
+import org.openmrs.android.fhir.data.database.openAppDatabase
 import org.openmrs.android.fhir.data.remote.Api
 import org.openmrs.android.fhir.data.remote.ApiManager
 import org.openmrs.android.fhir.extensions.NotificationHelper
@@ -71,12 +71,7 @@ object AppModule {
   @Singleton
   @Provides
   fun provideDatabase(context: Context): AppDatabase {
-    return Room.databaseBuilder(
-        context,
-        AppDatabase::class.java,
-        "openmrs_android_fhir",
-      )
-      .build()
+    return openAppDatabase(context)
   }
 
   @JvmStatic
