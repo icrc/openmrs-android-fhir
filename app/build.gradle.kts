@@ -18,8 +18,8 @@ android {
     targetSdk = 34
     manifestPlaceholders["appAuthRedirectScheme"] = applicationId!!
     buildFeatures.buildConfig = true
-    versionCode = 1
-    versionName = "0.1.1"
+    versionCode = 2
+    versionName = "0.1.2"
   }
   signingConfigs {
     // A release key from the environment (never from the repository): OPENMRS_KEYSTORE (path),

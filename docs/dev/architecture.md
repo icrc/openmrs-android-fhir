@@ -53,8 +53,10 @@ Set-up, the commands to build, run and check, and the helper scripts: `setup/get
    (the earlier migrations were removed). The first time an entity changes after a release exists on
    real devices, bump the version, write a `Migration`, commit the new exported schema and test the
    migration (`androidx.room:room-testing` and the schemas as test assets). A migration that does not produce the schema Room expects
-   crashes the app of every user who updates. Until then, changing an entity needs a fresh install
-   of the devices that hold the old database.
+   crashes the app of every user who updates. A database that Room refuses to open (version 1 with
+   another schema, or another version) is rebuilt with its rows on the next start
+   (`data/database/AppDatabaseOpener`): rows are matched by table and column name, so a renamed
+   table or column is not carried over and still needs its own code.
 4. **Settings**: a new setting is shown in `SettingsScreen`, wired in `SettingsFragment`, and
    audited (`AuditAction.SETTINGS_CHANGED`) when it changes.
 5. **Changelog**: `CHANGELOG.md` says what changed, why, and how it was verified (including what was

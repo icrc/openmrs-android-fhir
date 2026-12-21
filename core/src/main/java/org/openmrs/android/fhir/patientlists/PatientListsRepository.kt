@@ -31,6 +31,7 @@ package org.openmrs.android.fhir.patientlists
 import android.content.Context
 import androidx.room.RoomDatabase
 import androidx.room.withTransaction
+import com.google.android.fhir.FhirEngine
 import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.hl7.fhir.r4.model.Group
@@ -54,6 +56,7 @@ import org.openmrs.android.fhir.auth.dataStore
 import org.openmrs.android.fhir.config.AppConfig
 import org.openmrs.android.fhir.data.PreferenceKeys
 import org.openmrs.android.fhir.data.database.AppDatabase
+import org.openmrs.android.fhir.data.database.PatientListRestore
 import org.openmrs.android.fhir.data.database.PatientListsDao
 import org.openmrs.android.fhir.data.database.model.PatientListChange
 import org.openmrs.android.fhir.data.database.model.PatientListChangeKind
@@ -114,6 +117,8 @@ internal constructor(
   /** A list is not sent before it has a location: the server needs it with the list. */
   private val needsLocation: Boolean = false,
   private val attributeTypes: AttributeTypeStore = AttributeTypeStore.memory(),
+  private val listsToRestore: suspend () -> SavedPatientLists? = { null },
+  private val onListsRestored: () -> Unit = {},
 ) {
   @Inject
   constructor(
@@ -122,6 +127,7 @@ internal constructor(
     apiManager: ApiManager,
     unidentified: UnidentifiedStore,
     capabilities: ServerCapabilities,
+    fhirEngine: FhirEngine,
   ) : this(
     UserScopedPatientLists(database.patientListDao(), ActiveUser.of(context)),
     apiManager,
@@ -152,18 +158,61 @@ internal constructor(
     },
     needsLocation = true,
     attributeTypes = StoredAttributeTypes(context),
+    listsToRestore = {
+      if (PatientListRestore.isNeeded(context)) SavedPatientLists.read(fhirEngine) else null
+    },
+    onListsRestored = { PatientListRestore.done(context) },
   )
 
   private val gate = Mutex()
 
   val items: Flow<List<PatientListEntry>> =
     combine(dao.observePatientLists(), dao.observeChanges(), dao.observeMemberChanges()) {
-      rows,
-      changes,
-      memberChanges,
-      ->
-      PatientListOverlay.items(rows, changes, memberChanges, toIdentify())
+        rows,
+        changes,
+        memberChanges,
+        ->
+        PatientListOverlay.items(rows, changes, memberChanges, toIdentify())
+      }
+      .onStart { restoreLists() }
+
+  private suspend fun restoreLists() {
+    try {
+      if (listsToRestore() == null) return
+      gate.withLock {
+        val saved = listsToRestore() ?: return@withLock
+        keep(saved.groups, complete = false)
+        saved.groups.forEach { group ->
+          val parsed = GroupMapper.parse(group, clock())
+          val ids = parsed.memberIds.orEmpty()
+          if (ids.isEmpty() || dao.members(parsed.row.id).isNotEmpty()) return@forEach
+          val rows =
+            ids.map { id ->
+              val patient = saved.patients[id]
+              PatientListMemberRow(
+                parsed.row.id,
+                id,
+                patient?.name.orEmpty(),
+                patient?.gender,
+                patient?.birthDate,
+                patient?.identifier,
+              )
+            }
+          transactor.run {
+            dao.replaceMembers(parsed.row.id, rows)
+            dao.upsertPatientLists(
+              listOf(parsed.row.copy(quantity = ids.size, membersLoaded = true)),
+            )
+          }
+        }
+        onListsRestored()
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      Timber.e(e, "Could not restore the patient lists of the previous version")
     }
+  }
 
   fun item(id: String): Flow<PatientListEntry?> =
     items.map { list -> list.firstOrNull { it.id == id } }.distinctUntilChanged()

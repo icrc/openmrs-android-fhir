@@ -17,6 +17,10 @@ The app side of this: the lists that only need the name and encounter type of a 
 `FormSummary` (`forms/FormSummaries.kt`) instead of parsing every bundled form, and a bundled form is
 read with the translations of the device language only (`expandCompactQuestionnaire(json, locale)`).
 
+## Calculated fields
+
+The form library skips the recalculation of an answer it has in a private set of changed answers, and Next, Review and Submit put every answer of the page in that set. It also writes a calculated value into the answer it already has, and redraws a row only when its item differs from the previous one, so the new value stays off the screen. `forms/CalculatedFields.kt` takes the read-only calculated answers out of the set after the page has been checked, and puts a changed value in a copy of the answer and asks for one more form state, which redraws the row. The fields then follow their inputs at once, on the page, after Review and in edit mode. Write a calculated field `readOnly`: an editable one keeps the library's rule (what the user typed is not overwritten) and can still freeze.
+
 ## The form in the saved state
 
 Android saves the state of the screen when the app goes to the background and refuses a state over

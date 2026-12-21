@@ -6,7 +6,8 @@
 2. `./gradlew spotlessCheck :core:testDebugUnitTest :core:lintDebug` pass (the CI runs them; `getting-started.md` lists the commands).
 3. A change to the database after devices hold one has a version bump, a migration and its test
    (see `architecture.md`). The database is at version 1 with no migrations: an update over a
-   build made before the baseline has to be a fresh install.
+   build with another schema rebuilds it and keeps the rows (`AppDatabaseOpener`). Try the update
+   over the previous release, with unsent data on the device, before shipping.
 4. `app_config.xml` of the module being released: server, authentication method, support e-mail
    and a **diagnostics password that is not the example value** (`validateAppConfig` warns).
 5. Raise `versionCode` (a whole number that only goes up: the stores and the system compare it) and

@@ -28,6 +28,7 @@
 */
 package org.openmrs.android.fhir
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -215,7 +216,17 @@ class LoginActivity : AppCompatActivity() {
 
   /** Reads the provider configuration and prepares the authorization request. */
   private suspend fun prepareSso(reportError: Boolean) {
-    val loginIntent = viewModel.createIntent()
+    val loginIntent =
+      try {
+        viewModel.createIntent()
+      } catch (e: ActivityNotFoundException) {
+        Timber.w(e, "No browser can open the single sign-on page")
+        if (reportError) {
+          AppMessage.show(this, R.string.no_app_for_action, MessageKind.Error, long = true)
+        }
+        ssoAction = SsoAction.Retry
+        return
+      }
     val lastConfigurationError = viewModel.getLastConfigurationError()
     if (lastConfigurationError != null) {
       if (reportError) {

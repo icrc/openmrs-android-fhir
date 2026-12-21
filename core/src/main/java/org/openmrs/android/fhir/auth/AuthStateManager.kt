@@ -54,6 +54,7 @@ import org.openmrs.android.fhir.extensions.fromJson
 import org.openmrs.android.fhir.extensions.hoursInMillis
 import org.openmrs.android.fhir.extensions.minutesInMillis
 import org.openmrs.android.fhir.extensions.toJson
+import timber.log.Timber
 
 /**
  * An example persistence mechanism for an [AuthState] instance. This stores the instance in a
@@ -216,23 +217,28 @@ class AuthStateManager private constructor(private val context: Context) {
       return BasicAuthState()
     }
     val basicAuthState = basicAuthStateString?.fromJson<BasicAuthState>() ?: return BasicAuthState()
-    val key = KeystoreHelper.getKey()
-    return BasicAuthState(
-      username =
-        EncryptionHelper.decrypt(
-          basicAuthState.username,
-          key,
-          usernameIV.decodeToByteArray(),
-        ),
-      password =
-        EncryptionHelper.decrypt(
-          basicAuthState.password,
-          key,
-          passwordIV.decodeToByteArray(),
-        ),
-      expiryEpoch = basicAuthState.expiryEpoch,
-      authenticated = basicAuthState.authenticated,
-    )
+    return try {
+      val key = KeystoreHelper.getKey()
+      BasicAuthState(
+        username =
+          EncryptionHelper.decrypt(
+            basicAuthState.username,
+            key,
+            usernameIV.decodeToByteArray(),
+          ),
+        password =
+          EncryptionHelper.decrypt(
+            basicAuthState.password,
+            key,
+            passwordIV.decodeToByteArray(),
+          ),
+        expiryEpoch = basicAuthState.expiryEpoch,
+        authenticated = basicAuthState.authenticated,
+      )
+    } catch (e: Exception) {
+      Timber.e(e, "The saved credentials cannot be read, the user has to sign in again")
+      BasicAuthState()
+    }
   }
 
   suspend fun incrementFailedAttempts() {
