@@ -144,6 +144,7 @@ private fun explainBlockedNavigationIn(host: Fragment) {
         if (f is QuestionnaireFragment) {
           v.watchNavigationButtons()
           f.installPageBreadcrumbs(v)
+          f.keepCalculatedFieldsCurrent()
         }
       }
     },
